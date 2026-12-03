@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ANDAMIAJE: en el ensamble se conserva el tema de Walter (mismo nombre Theme.VeciDatoCL). -->
+<resources>
+    <style name="Theme.VeciDatoCL" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/vd_primario</item>
+        <item name="colorPrimaryContainer">#CCFBF1</item>
+        <item name="colorOnPrimaryContainer">@color/vd_primario_oscuro</item>
+        <item name="colorSecondary">@color/vd_secundario</item>
+        <item name="android:colorBackground">@color/vd_fondo</item>
+        <item name="colorSurface">@color/vd_superficie</item>
+        <item name="colorOnSurface">@color/vd_texto</item>
+        <item name="android:statusBarColor">@color/vd_primario_oscuro</item>
+    </style>
+</resources>

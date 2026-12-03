@@ -1,0 +1,618 @@
+{
+  "info": {
+    "name": "VeciDatoCL · Demo en vivo (14 dic.)",
+    "_postman_id": "8b6c1f0e-5d1a-4c7e-9a0b-000000000014",
+    "description": "Colección del Kit Demo (Carril 3 · Ian Tseng).\n\nOrden de ejecución = guion de la presentación:\n0) Preparación: logins de Cliente A, Prestador B y Tercero C (Supabase Auth) + catálogos.\n1) Flujo: listar prestadores (sin teléfono), crear solicitud como A.\n2) Prestador B acepta la solicitud (luego se refresca la app Android).\n3) Bloqueos en vivo: E02, E03, E06 (+ E07 sin token y transición inválida).\n\nAntes de usar: seleccionar el environment 'VeciDatoCL · Local' y completar supabase_url,\nsupabase_anon_key y las credenciales demo que entrega Maximiliano (B4).\nPara usar el servicio creado desde la app Android, pegar su id en la variable servicio_id.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "token_a",
+      "value": ""
+    },
+    {
+      "key": "token_b",
+      "value": ""
+    },
+    {
+      "key": "token_c",
+      "value": ""
+    },
+    {
+      "key": "id_a",
+      "value": ""
+    },
+    {
+      "key": "id_b",
+      "value": ""
+    },
+    {
+      "key": "id_c",
+      "value": ""
+    },
+    {
+      "key": "oficio_id",
+      "value": ""
+    },
+    {
+      "key": "sector_id",
+      "value": ""
+    },
+    {
+      "key": "servicio_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 · Preparación",
+      "item": [
+        {
+          "name": "Login Cliente A",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "apikey",
+                "value": "{{supabase_anon_key}}"
+              }
+            ],
+            "url": "{{supabase_url}}/auth/v1/token?grant_type=password",
+            "description": "Inicia sesión como Cliente A en Supabase Auth y guarda su JWT en token_a y su id (claim sub) en id_a.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_a}}\",\n  \"password\": \"{{password_a}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 · Cliente A autenticado\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Entrega access_token\", () => pm.expect(j.access_token).to.be.a(\"string\"));",
+                  "pm.collectionVariables.set(\"token_a\", j.access_token);",
+                  "pm.collectionVariables.set(\"id_a\", (j.user && j.user.id) || \"\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Prestador B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "apikey",
+                "value": "{{supabase_anon_key}}"
+              }
+            ],
+            "url": "{{supabase_url}}/auth/v1/token?grant_type=password",
+            "description": "Inicia sesión como Prestador B en Supabase Auth y guarda su JWT en token_b y su id (claim sub) en id_b.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_b}}\",\n  \"password\": \"{{password_b}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 · Prestador B autenticado\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Entrega access_token\", () => pm.expect(j.access_token).to.be.a(\"string\"));",
+                  "pm.collectionVariables.set(\"token_b\", j.access_token);",
+                  "pm.collectionVariables.set(\"id_b\", (j.user && j.user.id) || \"\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Tercero C",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "apikey",
+                "value": "{{supabase_anon_key}}"
+              }
+            ],
+            "url": "{{supabase_url}}/auth/v1/token?grant_type=password",
+            "description": "Inicia sesión como Tercero C en Supabase Auth y guarda su JWT en token_c y su id (claim sub) en id_c.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_c}}\",\n  \"password\": \"{{password_c}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 · Tercero C autenticado\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Entrega access_token\", () => pm.expect(j.access_token).to.be.a(\"string\"));",
+                  "pm.collectionVariables.set(\"token_c\", j.access_token);",
+                  "pm.collectionVariables.set(\"id_c\", (j.user && j.user.id) || \"\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/oficios",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_a}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/oficios",
+            "description": "Catálogo de oficios (4 en el seed). Guarda el primero en oficio_id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const lista = (j) => Array.isArray(j) ? j : (j.items || j.data || j.resultados || j.results || []);",
+                  "const l = lista(pm.response.json());",
+                  "pm.test(\"Hay oficios\", () => pm.expect(l.length).to.be.above(0));",
+                  "if (!pm.collectionVariables.get(\"oficio_id\") && l.length) pm.collectionVariables.set(\"oficio_id\", String(l[0].id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/sectores",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_a}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/sectores",
+            "description": "Sectores de Puente Alto. Guarda el primero en sector_id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const lista = (j) => Array.isArray(j) ? j : (j.items || j.data || j.resultados || j.results || []);",
+                  "const l = lista(pm.response.json());",
+                  "pm.test(\"Hay sectores\", () => pm.expect(l.length).to.be.above(0));",
+                  "if (!pm.collectionVariables.get(\"sector_id\") && l.length) pm.collectionVariables.set(\"sector_id\", String(l[0].id));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 · Flujo principal (Cliente A)",
+      "item": [
+        {
+          "name": "GET /v1/prestadores?oficio&sector",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_a}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/prestadores?oficio={{oficio_id}}&sector={{sector_id}}",
+            "description": "Paso 1 del guion: lista filtrada. Valida que la vista pública NO exponga teléfono."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Vista pública sin teléfono\", () => pm.expect(pm.response.text().toLowerCase()).to.not.include(\"telefono\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/prestadores/{id_b}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_a}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/prestadores/{{id_b}}",
+            "description": "Perfil público de Prestador B."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Perfil sin teléfono\", () => pm.expect(pm.response.text().toLowerCase()).to.not.include(\"telefono\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/servicios (A → B)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_a}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/servicios",
+            "description": "Paso 2: Cliente A crea la solicitud. Debe quedar 'solicitado' con fecha UTC del servidor. Guarda servicio_id.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prestador_id\": \"{{id_b}}\",\n  \"oficio_id\": \"{{oficio_id}}\",\n  \"sector_id\": \"{{sector_id}}\",\n  \"descripcion\": \"Se filtra agua bajo el lavaplatos (demo en vivo)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201/200 · creado\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const s = pm.response.json();",
+                  "pm.test(\"Estado inicial = solicitado\", () => pm.expect(s.estado).to.eql(\"solicitado\"));",
+                  "pm.test(\"Cliente = actor del token (A)\", () => pm.expect(s.cliente_id).to.eql(pm.collectionVariables.get(\"id_a\")));",
+                  "pm.test(\"Fecha UTC asignada por el servidor\", () => pm.expect(s.creado_en || s.created_at).to.be.a(\"string\"));",
+                  "pm.collectionVariables.set(\"servicio_id\", s.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/servicios/{id} (A)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_a}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/servicios/{{servicio_id}}",
+            "description": "El cliente consulta su servicio (lo mismo que hace «Actualizar estado» en Android)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Es el servicio creado\", () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"servicio_id\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 · Prestador B acepta",
+      "item": [
+        {
+          "name": "E06 · Tercero C intenta aceptar → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_c}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/servicios/{{servicio_id}}/aceptar",
+            "description": "Antes de que B acepte: C no participa en el servicio, así que no puede aceptarlo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"403 PROHIBIDO\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Código PROHIBIDO\", () => pm.expect(pm.response.text()).to.include(\"PROHIBIDO\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/servicios/{id}/aceptar (B)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_b}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/servicios/{{servicio_id}}/aceptar",
+            "description": "Paso 3 del guion. Después de esto: pulsar «Actualizar estado» en el emulador."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 · aceptado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Estado = aceptado\", () => pm.expect(pm.response.json().estado).to.eql(\"aceptado\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/servicios/{id} (A ve aceptado)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_a}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/servicios/{{servicio_id}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Cliente ve 'aceptado'\", () => pm.expect(pm.response.json().estado).to.eql(\"aceptado\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 · Bloqueos en vivo",
+      "item": [
+        {
+          "name": "E02 · Actor desde token (cliente_id ajeno en el cuerpo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_a}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/servicios",
+            "description": "A intenta crear un servicio a nombre de C. El backend debe ignorar/rechazar cliente_id: el actor sale SIEMPRE del JWT.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cliente_id\": \"{{id_c}}\",\n  \"prestador_id\": \"{{id_b}}\",\n  \"oficio_id\": \"{{oficio_id}}\",\n  \"sector_id\": \"{{sector_id}}\",\n  \"descripcion\": \"Intento de suplantar a C\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  pm.test(\"Se ignoró el cliente_id del cuerpo: el cliente es A\", () => {",
+                  "    pm.expect(pm.response.json().cliente_id).to.eql(pm.collectionVariables.get(\"id_a\"));",
+                  "    pm.expect(pm.response.json().cliente_id).to.not.eql(pm.collectionVariables.get(\"id_c\"));",
+                  "  });",
+                  "} else {",
+                  "  pm.test(\"Rechazado (403/422)\", () => pm.expect(pm.response.code).to.be.oneOf([403, 422]));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "E03 · Partes iguales (B se solicita a sí mismo) → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_b}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/servicios",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prestador_id\": \"{{id_b}}\",\n  \"oficio_id\": \"{{oficio_id}}\",\n  \"sector_id\": \"{{sector_id}}\",\n  \"descripcion\": \"Me solicito a mí mismo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Código PARTES_IGUALES\", () => pm.expect(pm.response.text()).to.include(\"PARTES_IGUALES\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "E06 · Tercero C lee servicio ajeno → 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_c}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/servicios/{{servicio_id}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Código PROHIBIDO\", () => pm.expect(pm.response.text()).to.include(\"PROHIBIDO\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "E07 · Sin token → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/servicios/{{servicio_id}}",
+            "description": "Sin header Authorization: la API no responde datos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Extra · Aceptar dos veces → 409 (Tabla B2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_b}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/servicios/{{servicio_id}}/aceptar",
+            "description": "La transición aceptado → aceptado no existe en la Tabla B2."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409 transición inválida\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

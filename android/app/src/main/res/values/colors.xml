@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ANDAMIAJE: paleta base; en el ensamble manda la paleta Figma de Walter. -->
+<resources>
+    <color name="vd_primario">#0F766E</color>
+    <color name="vd_primario_oscuro">#115E59</color>
+    <color name="vd_secundario">#F59E0B</color>
+    <color name="vd_fondo">#F7F8FA</color>
+    <color name="vd_superficie">#FFFFFF</color>
+    <color name="vd_texto">#1F2937</color>
+</resources>
