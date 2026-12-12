@@ -1,5 +1,6 @@
 package cl.utem.vecidatocl.ui.servicios.data;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -33,6 +34,15 @@ public class ValidadorSolicitudTest {
         assertNotNull(r.errorOficio);
         assertNotNull(r.errorSector);
         assertNull(r.errorDescripcion);
+    }
+
+    @Test
+    public void idsDeOficioYSector_debenSerEnterosPositivos() {
+        assertEquals(Integer.valueOf(2), ValidadorSolicitud.aEntero(" 2 "));
+        assertNull(ValidadorSolicitud.aEntero("0"));
+        assertNull(ValidadorSolicitud.aEntero("gasfiteria"));
+        assertNull(ValidadorSolicitud.aEntero(null));
+        assertFalse(ValidadorSolicitud.validar("uuid", "abc", "1", "texto ok").esValido());
     }
 
     @Test

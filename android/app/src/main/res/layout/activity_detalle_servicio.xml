@@ -141,14 +141,14 @@
                                 android:textColor="@color/servicios_texto_secundario" />
 
                             <LinearLayout
-                                android:id="@+id/filaActualizado"
+                                android:id="@+id/filaAceptado"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:orientation="vertical"
                                 android:visibility="gone">
 
-                                <TextView style="@style/Servicios.Etiqueta" android:text="Último cambio de estado" />
-                                <TextView android:id="@+id/txtActualizadoUtc" style="@style/Servicios.Valor" android:fontFamily="monospace" />
+                                <TextView style="@style/Servicios.Etiqueta" android:text="Aceptado (fecha del servidor)" />
+                                <TextView android:id="@+id/txtAceptadoUtc" style="@style/Servicios.Valor" android:fontFamily="monospace" />
                             </LinearLayout>
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>

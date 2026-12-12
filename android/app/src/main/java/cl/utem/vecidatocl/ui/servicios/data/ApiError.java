@@ -13,7 +13,7 @@ public class ApiError {
     public static final String PROHIBIDO = "PROHIBIDO";
     public static final String NO_ENCONTRADO = "NO_ENCONTRADO";
     public static final String PARTES_IGUALES = "PARTES_IGUALES";
-    public static final String ESTADO_INVALIDO = "ESTADO_INVALIDO";
+    public static final String CONFLICTO_ESTADO = "CONFLICTO_ESTADO";
     public static final String VALIDACION = "VALIDACION";
     public static final String RED = "RED";
     public static final String DESCONOCIDO = "DESCONOCIDO";
@@ -29,11 +29,16 @@ public class ApiError {
         this.detalle = detalle;
     }
 
-    /** Mensaje en español, claro para el usuario final, según status y código. */
+    /**
+     * Mensaje en español para el usuario final. Para 409 y 422 se usa el "mensaje" del backend
+     * (ya viene en español y explica la causa exacta, p. ej. "El prestador seleccionado no
+     * declara el oficio solicitado."); para el resto, un texto fijo según el status.
+     */
     public String mensajeUsuario() {
         if (PARTES_IGUALES.equals(codigo)) {
             return "No puedes solicitarte un servicio a ti mismo.";
         }
+        boolean hayDetalle = detalle != null && !detalle.trim().isEmpty();
         switch (status) {
             case SIN_RED:
                 return "No hay conexión con el servidor. Revisa que la API esté corriendo en 10.0.2.2:8000.";
@@ -42,11 +47,15 @@ public class ApiError {
             case 403:
                 return "No tienes permiso para realizar esta acción.";
             case 404:
-                return "El servicio no existe o ya no está disponible.";
+                // El backend explica qué no existe ("Prestador no encontrado o no publicado.");
+                // "Not Found" es la respuesta genérica de una ruta inexistente.
+                return hayDetalle && !"Not Found".equalsIgnoreCase(detalle.trim()) ? detalle
+                        : "El recurso no existe o ya no está disponible.";
             case 409:
-                return "El servicio cambió de estado y la acción ya no es posible. Actualiza para ver su estado.";
+                return hayDetalle ? detalle
+                        : "El servicio cambió de estado y la acción ya no es posible. Actualiza para ver su estado.";
             case 422:
-                return "Hay datos inválidos en la solicitud" + (detalle != null && !detalle.isEmpty() ? ": " + detalle : ".");
+                return hayDetalle ? "Datos inválidos: " + detalle : "Hay datos inválidos en la solicitud.";
             default:
                 if (status >= 500) return "El servidor tuvo un problema. Intenta nuevamente en unos segundos.";
                 return "Ocurrió un error inesperado (" + status + ").";

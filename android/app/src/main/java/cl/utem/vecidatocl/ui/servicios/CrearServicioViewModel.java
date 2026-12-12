@@ -13,6 +13,7 @@ import java.util.UUID;
 import cl.utem.vecidatocl.ui.servicios.data.ApiError;
 import cl.utem.vecidatocl.ui.servicios.data.CrearServicioRequest;
 import cl.utem.vecidatocl.ui.servicios.data.ItemCatalogo;
+import cl.utem.vecidatocl.ui.servicios.data.PrestadorPublico;
 import cl.utem.vecidatocl.ui.servicios.data.ResultCallback;
 import cl.utem.vecidatocl.ui.servicios.data.Servicio;
 import cl.utem.vecidatocl.ui.servicios.data.ServiciosRepoProvider;
@@ -20,21 +21,41 @@ import cl.utem.vecidatocl.ui.servicios.data.ServiciosRepository;
 import cl.utem.vecidatocl.ui.servicios.data.ValidadorSolicitud;
 
 /**
- * Lógica de la pantalla "Crear solicitud". Sobrevive a la rotación, así que los catálogos
+ * Lógica de la pantalla "Crear solicitud". Sobrevive a la rotación, así que los datos
  * no se vuelven a pedir y un envío en curso no se pierde ni se duplica.
+ *
+ * Carga el perfil público del prestador (GET /v1/prestadores/{id}) para ofrecer solo
+ * los oficios que declara y los sectores que cubre. Si el perfil no trae alguna de esas
+ * listas, usa el catálogo completo (GET /v1/oficios o /v1/sectores).
  */
 public class CrearServicioViewModel extends AndroidViewModel {
 
+    /** Opciones de los dos desplegables, ya resueltas. */
+    public static final class Opciones {
+        public final String nombrePrestador;
+        public final List<ItemCatalogo> oficios;
+        public final List<ItemCatalogo> sectores;
+
+        Opciones(String nombrePrestador, List<ItemCatalogo> oficios, List<ItemCatalogo> sectores) {
+            this.nombrePrestador = nombrePrestador;
+            this.oficios = oficios;
+            this.sectores = sectores;
+        }
+    }
+
     private final ServiciosRepository repo;
 
-    private final MutableLiveData<Recurso<List<ItemCatalogo>>> oficios = new MutableLiveData<>();
-    private final MutableLiveData<Recurso<List<ItemCatalogo>>> sectores = new MutableLiveData<>();
+    private final MutableLiveData<Recurso<Opciones>> opciones = new MutableLiveData<>();
     private final MutableLiveData<Recurso<Servicio>> envio = new MutableLiveData<>();
     private final MutableLiveData<ValidadorSolicitud.Resultado> validacion = new MutableLiveData<>();
 
     /** Selecciones actuales (el texto del desplegable se restaura solo; el objeto no). */
     ItemCatalogo oficioSeleccionado;
     ItemCatalogo sectorSeleccionado;
+
+    private String prestadorId;
+    private String oficioPreferido;
+    private String sectorPreferido;
 
     /**
      * Misma clave mientras se reintenta un envío que pudo llegar al servidor (corte de red o 5xx):
@@ -45,15 +66,19 @@ public class CrearServicioViewModel extends AndroidViewModel {
     public CrearServicioViewModel(@NonNull Application app) {
         super(app);
         repo = ServiciosRepoProvider.get(app);
-        cargarCatalogos();
     }
 
-    public LiveData<Recurso<List<ItemCatalogo>>> getOficios() {
-        return oficios;
+    /** Se llama en onCreate; solo carga la primera vez (no al rotar). */
+    public void iniciar(String prestadorId, String oficioPreferido, String sectorPreferido) {
+        if (this.prestadorId != null) return;
+        this.prestadorId = prestadorId;
+        this.oficioPreferido = oficioPreferido;
+        this.sectorPreferido = sectorPreferido;
+        cargarOpciones();
     }
 
-    public LiveData<Recurso<List<ItemCatalogo>>> getSectores() {
-        return sectores;
+    public LiveData<Recurso<Opciones>> getOpciones() {
+        return opciones;
     }
 
     public LiveData<Recurso<Servicio>> getEnvio() {
@@ -64,19 +89,77 @@ public class CrearServicioViewModel extends AndroidViewModel {
         return validacion;
     }
 
-    public void cargarCatalogos() {
-        if (!esExito(oficios.getValue())) {
-            oficios.setValue(Recurso.cargando());
-            repo.listarOficios(callbackLista(oficios));
+    public void cargarOpciones() {
+        Recurso<Opciones> actual = opciones.getValue();
+        if (actual != null && actual.tipo != Recurso.Tipo.ERROR) return; // ya cargado o cargando
+        opciones.setValue(Recurso.cargando());
+        repo.obtenerPrestador(prestadorId, new ResultCallback<PrestadorPublico>() {
+            @Override
+            public void onExito(PrestadorPublico p) {
+                completarOficios(p);
+            }
+
+            @Override
+            public void onError(ApiError error) {
+                opciones.setValue(Recurso.error(error));
+            }
+        });
+    }
+
+    private void completarOficios(PrestadorPublico p) {
+        if (p.oficios != null && !p.oficios.isEmpty()) {
+            completarSectores(p, p.oficios);
+            return;
         }
-        if (!esExito(sectores.getValue())) {
-            sectores.setValue(Recurso.cargando());
-            repo.listarSectores(callbackLista(sectores));
+        repo.listarOficios(new ResultCallback<List<ItemCatalogo>>() {
+            @Override
+            public void onExito(List<ItemCatalogo> todos) {
+                completarSectores(p, todos);
+            }
+
+            @Override
+            public void onError(ApiError error) {
+                opciones.setValue(Recurso.error(error));
+            }
+        });
+    }
+
+    private void completarSectores(PrestadorPublico p, List<ItemCatalogo> oficios) {
+        if (p.sectores != null && !p.sectores.isEmpty()) {
+            publicarOpciones(p, oficios, p.sectores);
+            return;
         }
+        repo.listarSectores(new ResultCallback<List<ItemCatalogo>>() {
+            @Override
+            public void onExito(List<ItemCatalogo> todos) {
+                publicarOpciones(p, oficios, todos);
+            }
+
+            @Override
+            public void onError(ApiError error) {
+                opciones.setValue(Recurso.error(error));
+            }
+        });
+    }
+
+    private void publicarOpciones(PrestadorPublico p, List<ItemCatalogo> oficios, List<ItemCatalogo> sectores) {
+        // Preselección: lo que eligió el usuario en el filtro (extras) o la única opción posible.
+        if (oficioSeleccionado == null) oficioSeleccionado = elegir(oficios, oficioPreferido);
+        if (sectorSeleccionado == null) sectorSeleccionado = elegir(sectores, sectorPreferido);
+        opciones.setValue(Recurso.exito(new Opciones(p.nombreVisible, oficios, sectores)));
+    }
+
+    private static ItemCatalogo elegir(List<ItemCatalogo> lista, String preferido) {
+        if (preferido != null) {
+            for (ItemCatalogo i : lista) {
+                if (i.id.equals(preferido)) return i;
+            }
+        }
+        return lista.size() == 1 ? lista.get(0) : null;
     }
 
     /** Valida y, si todo está bien, envía POST /v1/servicios. */
-    public void enviar(String prestadorId, String descripcion) {
+    public void enviar(String descripcion) {
         Recurso<Servicio> actual = envio.getValue();
         if (actual != null && actual.tipo == Recurso.Tipo.CARGANDO) return; // evita doble toque
 
@@ -87,8 +170,9 @@ public class CrearServicioViewModel extends AndroidViewModel {
         if (!v.esValido()) return;
 
         if (idempotencyKey == null) idempotencyKey = UUID.randomUUID().toString();
-        CrearServicioRequest req = new CrearServicioRequest(
-                prestadorId, oficioId, sectorId, ValidadorSolicitud.normalizar(descripcion));
+        CrearServicioRequest req = new CrearServicioRequest(prestadorId,
+                ValidadorSolicitud.aEntero(oficioId), ValidadorSolicitud.aEntero(sectorId),
+                ValidadorSolicitud.normalizar(descripcion));
 
         envio.setValue(Recurso.cargando());
         repo.crearServicio(req, idempotencyKey, new ResultCallback<Servicio>() {
@@ -107,21 +191,12 @@ public class CrearServicioViewModel extends AndroidViewModel {
         });
     }
 
-    private static ResultCallback<List<ItemCatalogo>> callbackLista(MutableLiveData<Recurso<List<ItemCatalogo>>> destino) {
-        return new ResultCallback<List<ItemCatalogo>>() {
-            @Override
-            public void onExito(List<ItemCatalogo> lista) {
-                destino.setValue(Recurso.exito(lista));
-            }
-
-            @Override
-            public void onError(ApiError error) {
-                destino.setValue(Recurso.error(error));
-            }
-        };
-    }
-
-    private static boolean esExito(Recurso<?> r) {
-        return r != null && r.tipo == Recurso.Tipo.EXITO;
+    /**
+     * Si el usuario cambia oficio/sector/descripción tras un error de red, el cuerpo ya no es
+     * el mismo: con la clave anterior el backend respondería 409. Se descarta para el próximo envío.
+     */
+    void datosCambiaron() {
+        Recurso<Servicio> actual = envio.getValue();
+        if (actual == null || actual.tipo != Recurso.Tipo.CARGANDO) idempotencyKey = null;
     }
 }

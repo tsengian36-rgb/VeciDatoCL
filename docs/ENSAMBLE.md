@@ -23,45 +23,50 @@ Las carpetas de código no se tocan entre carriles (**cero conflictos** en `.jav
 
 ## 2. Los dos puntos de unión entre carriles
 
-**a) Intent del botón «Solicitar servicio» (Perfil de Walter → Ian)** — en el `onClick` del Perfil:
+**a) Intent del botón «Solicitar servicio» (Perfil de Walter → Ian)** — contrato de `backend/contracts/api_demo.md` §4:
 
 ```java
-startActivity(CrearServicioActivity.crearIntent(this, prestador.id, prestador.nombre));
-// equivalente a:
-// new Intent(this, CrearServicioActivity.class)
-//     .putExtra("EXTRA_PRESTADOR_ID", prestador.id)        // String UUID
-//     .putExtra("EXTRA_PRESTADOR_NOMBRE", prestador.nombre) // String
+startActivity(CrearServicioActivity.crearIntent(this,
+        prestador.id,               // EXTRA_PRESTADOR_ID     String UUID  (PrestadorItemOut.id)
+        prestador.nombre_visible,   // EXTRA_PRESTADOR_NOMBRE String
+        oficioIdDelFiltro,          // EXTRA_OFICIO_ID        int (0 = sin preferencia)
+        sectorIdDelFiltro));        // EXTRA_SECTOR_ID        int (0 = sin preferencia)
+// equivalente con putExtra("EXTRA_PRESTADOR_ID", ...), etc. Los int también se aceptan como String.
 ```
 
-**b) Sesión (Login de Walter → Ian)** — `ui/servicios/data/SesionServicios.java` lee el JWT de
-`SharedPreferences "vecidato_sesion"`, clave `"access_token"`. Si el Login de Walter guarda el token en otro lugar,
-cambiar **solo** `obtenerToken()` para delegar en su `SessionManager`.
+La pantalla carga `GET /v1/prestadores/{id}` y **solo ofrece los oficios que el prestador declara y los sectores que cubre**,
+preseleccionando los que llegan en los extras. Así `POST /v1/servicios` nunca falla por la FK `oficio_del_prestador`.
+
+**b) Sesión (Login de Walter → Ian)** — `ui/servicios/data/SesionServicios.java` lee el `access_token` de
+`POST /v1/auth/login` desde `SharedPreferences "vecidato_sesion"`, clave `"access_token"`. Si el Login de Walter lo guarda
+en otro lugar, cambiar **solo** `obtenerToken()` para delegar en su `SessionManager`.
 
 ## 3. Pasar a la API real
 
 1. `app/build.gradle.kts` → `buildConfigField("boolean", "USE_MOCK", "false")`.
-2. Maximiliano: `uvicorn app.main:app --host 0.0.0.0 --port 8000` (o el módulo que corresponda).
+2. Maximiliano (desde la raíz del repo): `uvicorn app.main:app --host 0.0.0.0 --port 8000 --app-dir backend`.
 3. Verificar en el navegador del emulador: `http://10.0.2.2:8000/docs`.
-4. *Build → Rebuild Project* → Run.
+4. *Build → Rebuild Project* → Run. Antes del merge se puede probar solo con el laboratorio: «Iniciar sesión (laboratorio)»
+   con `cliente.a@demo.vecidato.cl` / `DemoVeciDato2026!` y pegar el UUID de Prestador B (sale en `GET /v1/prestadores`).
 
 ## 4. Checklist de aceptación (marcar en el PR de ensamble)
 
 - [ ] `./gradlew assembleDebug` y `./gradlew testDebugUnitTest` en verde en `main`.
-- [ ] Login como Cliente A → lista filtrada → Perfil de B → «Solicitar servicio» abre el formulario **con el nombre de B** (Intent OK).
+- [ ] Login como Cliente A → lista filtrada → Perfil de B → «Solicitar servicio» abre el formulario **con el nombre de B** y solo sus oficios (gasfitería, cerrajería).
 - [ ] Enviar → pantalla de estado con badge **SOLICITADO** y fecha UTC del servidor.
-- [ ] Postman *POST /aceptar (B)* → «Actualizar estado» muestra **ACEPTADO**.
-- [ ] Solicitar a uno mismo muestra «No puedes solicitarte un servicio a ti mismo» (409 E03).
+- [ ] Postman *POST /aceptar (B)* → «Actualizar estado» muestra **ACEPTADO** y la fecha «Aceptado (fecha del servidor)».
 - [ ] Sin servidor encendido, la app muestra «No hay conexión con el servidor…» y no se cierra.
 
-## 5. Supuestos del contrato (confirmar con Maximiliano contra la Tabla B4)
+## 5. Contrato verificado contra el backend real (`feat/backend-api`)
 
-El módulo es tolerante a variaciones comunes, pero estos son los nombres que espera:
+El 12 dic. se levantó el backend de Maximiliano en local (PostgreSQL 16 + `seed_demo`) y se comprobó:
+`pytest -m evidencia` 7/7, colección Postman 20/20 requests y 37/37 aserciones.
 
-| Elemento | Supuesto | Tolerancia ya implementada |
+| Elemento | Contrato real | Dónde se usa en Android |
 |---|---|---|
-| Body `POST /v1/servicios` | `{prestador_id, oficio_id, sector_id, descripcion}` + header `Idempotency-Key` | **No** envía `cliente_id` (sale del JWT) |
-| Respuesta servicio | `id, estado, cliente_id, prestador_id, oficio_id, sector_id, descripcion, creado_en, actualizado_en` | Acepta `created_at`/`updated_at`, `prestador_nombre`, `oficio_nombre`, `sector_nombre` opcionales |
-| Estados | `solicitado`, `aceptado`, `rechazado`, `cancelado` | Cualquier otro se muestra como texto sin romper |
-| Catálogos | `[{id, nombre}]` | También `{items: [...]}`, `{data: [...]}`; ids numéricos o UUID |
-| Errores | `{codigo, mensaje}` | También `{detail: ...}` de FastAPI, `{error: {...}}` y los 422 de Pydantic |
-| `/cancelar` | `POST /v1/servicios/{id}/cancelar` | Tras cancelar vuelve a leer el servicio (no depende del cuerpo de respuesta) |
+| Login | `POST /v1/auth/login` → `{access_token, user_id, rol, nombre_visible}` | `SesionServicios`, laboratorio |
+| Perfil | `GET /v1/prestadores/{id}` → `oficios[{id,codigo,nombre}]`, `sectores[{id,nombre}]` | `PrestadorPublico` (desplegables) |
+| Crear | `POST /v1/servicios` `{prestador_id, oficio_id:int, sector_id:int, descripcion}` + `Idempotency-Key` | `CrearServicioRequest` (sin `cliente_id`) |
+| Servicio | `estado_servicio`, `creado_en`, `aceptado_en`, `prestador_nombre`, `oficio_nombre`, `sector_nombre` | `Servicio`, `DetalleServicioActivity` |
+| Errores | `{codigo, mensaje, detalle}`; códigos `NO_AUTENTICADO`, `PROHIBIDO`, `NO_ENCONTRADO`, `CONFLICTO_ESTADO`, `PARTES_IGUALES`, `VALIDACION` | `ApiErrorParser`, `ApiError.mensajeUsuario()` |
+| Cancelar | **No existe** en la demo (404) | Botón oculto: `ServiciosRepoProvider.CANCELAR_HABILITADO = false` |

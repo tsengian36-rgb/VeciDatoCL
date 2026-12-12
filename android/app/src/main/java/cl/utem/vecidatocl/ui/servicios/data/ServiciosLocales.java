@@ -68,7 +68,7 @@ public final class ServiciosLocales {
     }
 
     /** Nombre del prestador recordado para un servicio (si la API no lo envía). */
-    public static String nombrePrestador(Context c, String servicioId) {
+    public static synchronized String nombrePrestador(Context c, String servicioId) {
         for (Entrada e : listar(c)) {
             if (e.servicioId.equals(servicioId)) return e.prestadorNombre;
         }

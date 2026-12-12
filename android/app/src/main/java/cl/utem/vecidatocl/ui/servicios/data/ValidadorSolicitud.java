@@ -38,10 +38,10 @@ public final class ValidadorSolicitud {
         if (estaVacio(prestadorId)) {
             r.errorPrestador = "Falta el prestador. Vuelve al perfil e inténtalo de nuevo.";
         }
-        if (estaVacio(oficioId)) {
+        if (aEntero(oficioId) == null) {
             r.errorOficio = "Selecciona un oficio.";
         }
-        if (estaVacio(sectorId)) {
+        if (aEntero(sectorId) == null) {
             r.errorSector = "Selecciona un sector.";
         }
         r.errorDescripcion = validarDescripcion(descripcion);
@@ -62,6 +62,17 @@ public final class ValidadorSolicitud {
     /** Quita espacios al inicio/fin: "   " no cuenta como descripción válida. */
     public static String normalizar(String texto) {
         return texto == null ? "" : texto.trim();
+    }
+
+    /** Los ids de oficio y sector son enteros positivos en la API; null si el texto no lo es. */
+    public static Integer aEntero(String s) {
+        if (s == null) return null;
+        try {
+            int v = Integer.parseInt(s.trim());
+            return v >= 1 ? v : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private static boolean estaVacio(String s) {

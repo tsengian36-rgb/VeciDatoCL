@@ -9,6 +9,9 @@ import java.util.List;
  */
 public interface ServiciosRepository {
 
+    /** GET /v1/prestadores/{id}: oficios declarados y sectores de cobertura del prestador. */
+    void obtenerPrestador(String prestadorId, ResultCallback<PrestadorPublico> cb);
+
     void listarOficios(ResultCallback<List<ItemCatalogo>> cb);
 
     void listarSectores(ResultCallback<List<ItemCatalogo>> cb);
@@ -23,6 +26,10 @@ public interface ServiciosRepository {
     /** GET /v1/servicios/{id}. */
     void obtenerServicio(String servicioId, ResultCallback<Servicio> cb);
 
-    /** POST /v1/servicios/{id}/cancelar (solo el cliente, solo si está "solicitado"). */
+    /**
+     * POST /v1/servicios/{id}/cancelar (solo el cliente, solo si está "solicitado").
+     * La API de la demo TT1 todavía NO tiene esta ruta: la UI solo la ofrece si
+     * ServiciosRepoProvider.CANCELAR_HABILITADO es true.
+     */
     void cancelarServicio(String servicioId, ResultCallback<Servicio> cb);
 }

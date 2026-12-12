@@ -22,7 +22,8 @@ import cl.utem.vecidatocl.ui.servicios.data.ServiciosRepoProvider;
 
 /**
  * C2 · Detalle y estado del servicio (Acotación Figma: badge solicitado/aceptado/rechazado,
- * fecha UTC y prestador). En la demo en vivo: Prestador B acepta desde Postman y aquí se
+ * fecha UTC y prestador). Lee "estado_servicio", "creado_en" y "aceptado_en" de ServicioOut.
+ * En la demo en vivo: Prestador B acepta desde Postman y aquí se
  * pulsa «Actualizar estado» para ver el cambio solicitado → aceptado.
  */
 public class DetalleServicioActivity extends AppCompatActivity {
@@ -116,15 +117,16 @@ public class DetalleServicioActivity extends AppCompatActivity {
 
         b.txtFechaUtc.setText(FormatoFecha.comoUtc(s.creadoEn));
         b.txtFechaChile.setText(FormatoFecha.comoHoraChile(s.creadoEn));
-        boolean huboCambio = s.actualizadoEn != null && !s.actualizadoEn.equals(s.creadoEn);
-        b.filaActualizado.setVisibility(huboCambio ? View.VISIBLE : View.GONE);
-        b.txtActualizadoUtc.setText(FormatoFecha.comoUtc(s.actualizadoEn));
+        boolean aceptado = s.aceptadoEn != null && !s.aceptadoEn.trim().isEmpty();
+        b.filaAceptado.setVisibility(aceptado ? View.VISIBLE : View.GONE);
+        b.txtAceptadoUtc.setText(FormatoFecha.comoUtc(s.aceptadoEn));
 
         b.txtUltimaConsulta.setText("Consultado a las "
                 + DateFormat.format("HH:mm:ss", vm.getUltimaConsultaMs()) + " · desliza hacia abajo para actualizar");
 
-        // Opcional del plan: «Cancelar» solo mientras está solicitado.
-        b.btnCancelar.setVisibility(estado.permiteCancelar() ? View.VISIBLE : View.GONE);
+        // Opcional del plan: «Cancelar» solo mientras está solicitado y si la API lo soporta.
+        boolean puedeCancelar = ServiciosRepoProvider.CANCELAR_HABILITADO && estado.permiteCancelar();
+        b.btnCancelar.setVisibility(puedeCancelar ? View.VISIBLE : View.GONE);
         b.grupoSimulacion.setVisibility(estado == EstadoServicio.SOLICITADO ? View.VISIBLE : View.GONE);
         b.txtDemoFinal.setVisibility(estado == EstadoServicio.SOLICITADO ? View.GONE : View.VISIBLE);
     }

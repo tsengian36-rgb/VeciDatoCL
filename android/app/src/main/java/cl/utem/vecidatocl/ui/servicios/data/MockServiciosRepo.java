@@ -44,6 +44,11 @@ public class MockServiciosRepo implements ServiciosRepository {
     }
 
     @Override
+    public void obtenerPrestador(String prestadorId, ResultCallback<PrestadorPublico> cb) {
+        diferir(() -> DatosDemo.prestador(prestadorId), cb);
+    }
+
+    @Override
     public void listarOficios(ResultCallback<List<ItemCatalogo>> cb) {
         diferir(() -> DatosDemo.OFICIOS, cb);
     }

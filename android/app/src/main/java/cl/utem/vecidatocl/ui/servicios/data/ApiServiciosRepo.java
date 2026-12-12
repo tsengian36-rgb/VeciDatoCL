@@ -67,6 +67,26 @@ public class ApiServiciosRepo implements ServiciosRepository {
                 .create(ServiciosApi.class);
     }
 
+    /**
+     * Login de laboratorio (POST /v1/auth/login): guarda el access_token donde lo lee
+     * SesionServicios y devuelve "nombre_visible (rol)". No es parte del flujo final.
+     */
+    public void loginLaboratorio(Context context, String email, String password, ResultCallback<String> cb) {
+        JsonObject body = new JsonObject();
+        body.addProperty("email", email);
+        body.addProperty("password", password);
+        Context app = context.getApplicationContext();
+        api.login(body).enqueue(new Adaptador<>(cb, j -> {
+            SesionServicios.guardarTokenManual(app, j.get("access_token").getAsString());
+            return j.get("nombre_visible").getAsString() + " (" + j.get("rol").getAsString() + ")";
+        }));
+    }
+
+    @Override
+    public void obtenerPrestador(String prestadorId, ResultCallback<PrestadorPublico> cb) {
+        api.obtenerPrestador(prestadorId).enqueue(new Adaptador<>(cb, p -> p));
+    }
+
     @Override
     public void listarOficios(ResultCallback<List<ItemCatalogo>> cb) {
         api.listarOficios().enqueue(new Adaptador<>(cb, this::comoLista));

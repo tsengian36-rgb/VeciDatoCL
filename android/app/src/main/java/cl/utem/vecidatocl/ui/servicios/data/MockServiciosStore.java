@@ -9,13 +9,15 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * "Backend de bolsillo" en memoria que imita las reglas de la API real (Tabla B2):
- *  - 401 si no hay actor (sin token).
- *  - 422 si los datos no cumplen el formulario.
+ * "Backend de bolsillo" en memoria que imita las reglas de la API real
+ * (backend/app/routers/servicios.py + funciones de schema.sql):
+ *  - 401 NO_AUTENTICADO si no hay actor (sin token).
+ *  - 422 VALIDACION si los datos no cumplen el formulario o el prestador no declara el oficio.
  *  - 409 PARTES_IGUALES si el cliente se solicita a sí mismo (E03).
  *  - 403 PROHIBIDO si un tercero lee o modifica un servicio ajeno (E06).
- *  - 409 ESTADO_INVALIDO si se intenta una transición desde un estado que no es "solicitado".
- *  - Idempotency-Key: repetir la misma clave devuelve el mismo servicio (no duplica).
+ *  - 409 CONFLICTO_ESTADO si se intenta una transición desde un estado que no es "solicitado".
+ *  - Idempotency-Key: repetir la clave con el mismo cuerpo devuelve el mismo servicio;
+ *    con un cuerpo distinto responde 409 CONFLICTO_ESTADO (igual que el backend).
  *
  * Es Java puro (sin Android) para poder probarlo con JUnit en el PC.
  */
@@ -23,7 +25,8 @@ public class MockServiciosStore {
 
     private final Clock reloj;
     private final Map<String, Servicio> servicios = new LinkedHashMap<>();
-    private final Map<String, String> idempotencia = new HashMap<>();
+    /** clave de idempotencia -> {huella del cuerpo, id del servicio} */
+    private final Map<String, String[]> idempotencia = new HashMap<>();
 
     public MockServiciosStore() {
         this(Clock.systemUTC());
@@ -36,40 +39,56 @@ public class MockServiciosStore {
 
     public synchronized Servicio crear(String actorId, CrearServicioRequest req, String idempotencyKey) {
         exigirActor(actorId);
-        if (idempotencyKey != null && idempotencia.containsKey(idempotencyKey)) {
-            return servicios.get(idempotencia.get(idempotencyKey)).copia();
+        String descripcion = ValidadorSolicitud.normalizar(req.descripcion);
+        String huella = req.prestadorId + "|" + req.oficioId + "|" + req.sectorId + "|" + descripcion;
+        String clave = idempotencyKey == null ? null : actorId + "|" + idempotencyKey;
+        if (clave != null && idempotencia.containsKey(clave)) {
+            String[] previo = idempotencia.get(clave);
+            if (!previo[0].equals(huella)) {
+                throw new MockApiException(409, ApiError.CONFLICTO_ESTADO,
+                        "La clave Idempotency-Key ya fue usada con un cuerpo de solicitud distinto.");
+            }
+            return servicios.get(previo[1]).copia();
         }
-        ValidadorSolicitud.Resultado v = ValidadorSolicitud.validar(
-                req.prestadorId, req.oficioId, req.sectorId, req.descripcion);
+
+        String oficioId = req.oficioId == null ? null : String.valueOf(req.oficioId);
+        String sectorId = req.sectorId == null ? null : String.valueOf(req.sectorId);
+        ValidadorSolicitud.Resultado v = ValidadorSolicitud.validar(req.prestadorId, oficioId, sectorId, descripcion);
         if (!v.esValido()) {
             throw new MockApiException(422, ApiError.VALIDACION, v.primerError());
         }
-        String oficio = DatosDemo.nombreDe(DatosDemo.OFICIOS, req.oficioId);
-        String sector = DatosDemo.nombreDe(DatosDemo.SECTORES, req.sectorId);
+        String oficio = DatosDemo.nombreDe(DatosDemo.OFICIOS, oficioId);
+        String sector = DatosDemo.nombreDe(DatosDemo.SECTORES, sectorId);
         if (oficio == null || sector == null) {
-            throw new MockApiException(422, ApiError.VALIDACION, "Oficio o sector inexistente.");
+            throw new MockApiException(422, ApiError.VALIDACION, "Parámetros o referencias inválidas.");
         }
         if (actorId.equals(req.prestadorId)) {
             throw new MockApiException(409, ApiError.PARTES_IGUALES,
-                    "El cliente y el prestador no pueden ser la misma persona.");
+                    "El cliente y el prestador deben ser cuentas distintas.");
+        }
+        PrestadorPublico prestador = DatosDemo.prestador(req.prestadorId);
+        if (!prestador.declaraOficio(oficioId)) {
+            throw new MockApiException(422, ApiError.VALIDACION,
+                    "El prestador seleccionado no declara el oficio solicitado.");
         }
 
         Servicio s = new Servicio();
         s.id = UUID.randomUUID().toString();
         s.estado = EstadoServicio.SOLICITADO.valorApi;
+        s.estadoEvidencia = "sin_evidencia";
         s.clienteId = actorId; // E02: el actor sale de la sesión, nunca del cuerpo.
         s.prestadorId = req.prestadorId;
-        s.prestadorNombre = DatosDemo.PRESTADOR_B_ID.equals(req.prestadorId) ? DatosDemo.PRESTADOR_B_NOMBRE : null;
-        s.oficioId = req.oficioId;
+        s.prestadorNombre = prestador.nombreVisible;
+        s.oficioId = oficioId;
         s.oficioNombre = oficio;
-        s.sectorId = req.sectorId;
+        s.sectorId = sectorId;
         s.sectorNombre = sector;
-        s.descripcion = ValidadorSolicitud.normalizar(req.descripcion);
+        s.descripcion = descripcion;
         s.creadoEn = ahoraUtc();
-        s.actualizadoEn = s.creadoEn;
+        s.aceptadoEn = null;
 
         servicios.put(s.id, s);
-        if (idempotencyKey != null) idempotencia.put(idempotencyKey, s.id);
+        if (clave != null) idempotencia.put(clave, new String[]{huella, s.id});
         return s.copia();
     }
 
@@ -90,6 +109,7 @@ public class MockServiciosStore {
         return transicionPrestador(actorId, servicioId, EstadoServicio.RECHAZADO);
     }
 
+    /** No existe aún en la API real (ver ServiciosRepoProvider.CANCELAR_HABILITADO). */
     public synchronized Servicio cancelar(String actorId, String servicioId) {
         exigirActor(actorId);
         Servicio s = buscar(servicioId);
@@ -117,11 +137,11 @@ public class MockServiciosStore {
 
     private Servicio cambiarEstado(Servicio s, EstadoServicio destino) {
         if (s.getEstado() != EstadoServicio.SOLICITADO) {
-            throw new MockApiException(409, ApiError.ESTADO_INVALIDO,
-                    "No se puede pasar de '" + s.estado + "' a '" + destino.valorApi + "'.");
+            throw new MockApiException(409, ApiError.CONFLICTO_ESTADO,
+                    "Transición u operación no permitida en el estado actual del recurso.");
         }
         s.estado = destino.valorApi;
-        s.actualizadoEn = ahoraUtc();
+        if (destino == EstadoServicio.ACEPTADO) s.aceptadoEn = ahoraUtc();
         return s.copia();
     }
 
@@ -135,12 +155,13 @@ public class MockServiciosStore {
 
     private static void exigirActor(String actorId) {
         if (actorId == null || actorId.isEmpty()) {
-            throw new MockApiException(401, ApiError.NO_AUTENTICADO, "Falta el token.");
+            throw new MockApiException(401, ApiError.NO_AUTENTICADO, "Falta el token de autenticación Bearer.");
         }
     }
 
     private static MockApiException prohibido() {
-        return new MockApiException(403, ApiError.PROHIBIDO, "El actor no participa en este servicio.");
+        return new MockApiException(403, ApiError.PROHIBIDO,
+                "No tienes autorización para ver el detalle privado de este servicio.");
     }
 
     /** Igual que el servidor: hora UTC en ISO-8601 (ej. 2026-12-14T15:04:05Z). */

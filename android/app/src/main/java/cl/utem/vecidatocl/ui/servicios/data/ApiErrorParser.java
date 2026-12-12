@@ -8,12 +8,11 @@ import com.google.gson.JsonParser;
 /**
  * Convierte el cuerpo de una respuesta de error en un {@link ApiError}.
  *
- * Tolera los formatos habituales de FastAPI y de un catálogo propio:
- *   {"codigo": "PARTES_IGUALES", "mensaje": "..."}
- *   {"error": {"codigo": "...", "mensaje": "..."}}
- *   {"detail": "texto"}                         (HTTPException simple)
- *   {"detail": {"codigo": "...", "mensaje": "..."}}
- *   {"detail": [{"loc": [...], "msg": "..."}]}  (422 de validación de Pydantic)
+ * Formato oficial del backend (Tabla 15, backend/app/errors.py):
+ *   {"codigo": "PARTES_IGUALES", "mensaje": "...", "detalle": null}
+ *   {"codigo": "VALIDACION", "mensaje": "Error de validación...",
+ *    "detalle": [{"loc": ["body", "descripcion"], "msg": "..."}]}   (422 de Pydantic)
+ * También tolera {"detail": ...} (FastAPI sin manejador) y {"error": {...}}.
  */
 public final class ApiErrorParser {
 
@@ -31,7 +30,7 @@ public final class ApiErrorParser {
                     JsonObject fuente = obj;
                     if (obj.has("error") && obj.get("error").isJsonObject()) {
                         fuente = obj.getAsJsonObject("error");
-                    } else if (obj.has("detail")) {
+                    } else if (!obj.has("codigo") && obj.has("detail")) {
                         JsonElement d = obj.get("detail");
                         if (d.isJsonObject()) {
                             fuente = d.getAsJsonObject();
@@ -45,6 +44,11 @@ public final class ApiErrorParser {
                     if (c != null) codigo = c;
                     String m = texto(fuente, "mensaje", "message", "msg");
                     if (m != null) detalle = m;
+                    // 422 de Pydantic: la lista por campo es más útil que el mensaje genérico.
+                    if (fuente.has("detalle") && fuente.get("detalle").isJsonArray()) {
+                        String campos = unirMensajesValidacion(fuente.getAsJsonArray("detalle"));
+                        if (!campos.isEmpty()) detalle = campos;
+                    }
                 } else if (raiz.isJsonPrimitive()) {
                     detalle = raiz.getAsString();
                 }
@@ -61,7 +65,7 @@ public final class ApiErrorParser {
             case 401: return ApiError.NO_AUTENTICADO;
             case 403: return ApiError.PROHIBIDO;
             case 404: return ApiError.NO_ENCONTRADO;
-            case 409: return ApiError.ESTADO_INVALIDO;
+            case 409: return ApiError.CONFLICTO_ESTADO;
             case 422: return ApiError.VALIDACION;
             default:  return ApiError.DESCONOCIDO;
         }

@@ -7,6 +7,13 @@ import cl.utem.vecidatocl.BuildConfig;
 /** Elige la implementación según BuildConfig.USE_MOCK (regla anti-bloqueo del contrato). */
 public final class ServiciosRepoProvider {
 
+    /**
+     * «Cancelar» es opcional en el plan y el backend de la demo no expone /cancelar (responde 404).
+     * Queda apagado en ambos modos para que mock y API real se comporten igual.
+     * Cambiar a true cuando Maximiliano agregue POST /v1/servicios/{id}/cancelar.
+     */
+    public static final boolean CANCELAR_HABILITADO = false;
+
     private static ServiciosRepository real;
 
     private ServiciosRepoProvider() {
