@@ -1,0 +1,4 @@
+# Finales de línea correctos en Windows y Linux
+*.bat text eol=crlf
+gradlew text eol=lf
+*.jar binary
